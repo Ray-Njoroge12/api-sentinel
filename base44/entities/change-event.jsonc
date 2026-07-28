@@ -1,0 +1,50 @@
+{
+  "name": "ChangeEvent",
+  "type": "object",
+  "properties": {
+    "tracked_api_id": {
+      "type": "string",
+      "description": "ID of the TrackedApi this change belongs to"
+    },
+    "tracked_api_name": {
+      "type": "string",
+      "description": "Denormalized display name for convenience in the UI"
+    },
+    "detected_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this change was detected"
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["breaking", "deprecation", "minor", "unknown"],
+      "default": "unknown",
+      "description": "AI-assessed severity of the change"
+    },
+    "ai_summary": {
+      "type": "string",
+      "description": "Plain-English summary of what changed and why it matters"
+    },
+    "suggested_patch": {
+      "type": "string",
+      "description": "AI-drafted example code snippet showing how to migrate"
+    },
+    "raw_excerpt": {
+      "type": "string",
+      "description": "Raw excerpt of the changelog content that triggered detection"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["new", "acknowledged"],
+      "default": "new",
+      "description": "Whether a user has acknowledged this change"
+    }
+  },
+  "required": ["tracked_api_id", "tracked_api_name", "detected_at"],
+  "rls": {
+    "create": true,
+    "read": true,
+    "update": true,
+    "delete": true
+  }
+}

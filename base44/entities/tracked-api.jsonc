@@ -1,0 +1,54 @@
+{
+  "name": "TrackedApi",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Short machine key, e.g. 'stripe'"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Human-friendly name, e.g. 'Stripe'"
+    },
+    "changelog_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Public changelog page to poll for changes"
+    },
+    "sdk_language": {
+      "type": "string",
+      "enum": ["any", "javascript", "python", "go", "ruby", "java"],
+      "default": "any",
+      "description": "Preferred language for AI-generated migration snippets"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether this API is actively being polled"
+    },
+    "last_checked_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of the last successful check"
+    },
+    "last_hash": {
+      "type": "string",
+      "description": "Hash of the last-seen changelog snapshot, used to detect changes"
+    },
+    "last_snapshot": {
+      "type": "string",
+      "description": "Truncated text of the last-seen changelog content"
+    },
+    "last_check_error": {
+      "type": "string",
+      "description": "Error message from the most recent failed check, if any"
+    }
+  },
+  "required": ["name", "display_name", "changelog_url"],
+  "rls": {
+    "create": true,
+    "read": true,
+    "update": true,
+    "delete": true
+  }
+}
