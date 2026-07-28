@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk";
+import { assertSafeUrl } from "../../shared/url-safety.ts";
 
 // Simple, dependency-free string hash (djb2) so we can detect "did the
 // changelog content change" without needing a crypto import.
@@ -27,20 +28,50 @@ function stripHtml(html: string): string {
 }
 
 const SNAPSHOT_CHARS = 6000; // only look at the newest section of the changelog
+const FETCH_TIMEOUT_MS = 15000; // don't let one slow/hanging changelog block the whole check
 
 async function fetchChangelogSnapshot(url: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent": "api-sentinel-bot/1.0 (+https://base44.com)",
-      Accept: "text/html,application/xml;q=0.9,*/*;q=0.8",
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`Fetch failed: ${res.status} ${res.statusText}`);
+  // Reject unsafe targets (private/internal addresses, non-http schemes)
+  // before ever issuing the request - this is what stops the changelog_url
+  // field from being used as an SSRF vector. Redirects are followed
+  // manually (capped at 3 hops) so each hop is re-validated too - a public
+  // URL that redirects to a private address is blocked just the same.
+  let currentUrl = (await assertSafeUrl(url)).toString();
+
+  for (let hop = 0; hop < 4; hop++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    let res: Response;
+    try {
+      res = await fetch(currentUrl, {
+        headers: {
+          "User-Agent": "api-sentinel-bot/1.0 (+https://base44.com)",
+          Accept: "text/html,application/xml;q=0.9,*/*;q=0.8",
+        },
+        signal: controller.signal,
+        redirect: "manual",
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const location = res.headers.get("location");
+      if (!location) throw new Error("Redirect with no Location header");
+      const nextUrl = new URL(location, currentUrl);
+      currentUrl = (await assertSafeUrl(nextUrl.toString())).toString();
+      continue;
+    }
+
+    if (!res.ok) {
+      throw new Error(`Fetch failed: ${res.status} ${res.statusText}`);
+    }
+    const raw = await res.text();
+    const text = stripHtml(raw);
+    return text.slice(0, SNAPSHOT_CHARS);
   }
-  const raw = await res.text();
-  const text = stripHtml(raw);
-  return text.slice(0, SNAPSHOT_CHARS);
+
+  throw new Error("Too many redirects");
 }
 
 async function notifyWebhook(

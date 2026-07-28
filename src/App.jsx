@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Base44Logo } from "@/components/Base44Logo";
 import {
   RadioTower,
   Plus,
@@ -15,33 +14,6 @@ import {
 
 const TrackedApi = base44.entities.TrackedApi;
 const ChangeEvent = base44.entities.ChangeEvent;
-
-const DEFAULT_APIS = [
-  {
-    name: "stripe",
-    display_name: "Stripe",
-    changelog_url: "https://docs.stripe.com/changelog",
-    sdk_language: "javascript",
-  },
-  {
-    name: "github",
-    display_name: "GitHub",
-    changelog_url: "https://github.blog/changelog/",
-    sdk_language: "javascript",
-  },
-  {
-    name: "openai",
-    display_name: "OpenAI",
-    changelog_url: "https://developers.openai.com/api/docs/changelog",
-    sdk_language: "python",
-  },
-  {
-    name: "slack",
-    display_name: "Slack",
-    changelog_url: "https://docs.slack.dev/changelog",
-    sdk_language: "javascript",
-  },
-];
 
 const SEVERITY_STYLES = {
   breaking: {
@@ -84,6 +56,7 @@ export default function App() {
     changelog_url: "",
   });
   const [showAddForm, setShowAddForm] = useState(false);
+  const [addError, setAddError] = useState("");
 
   const loadData = useCallback(async () => {
     const [apiList, eventList] = await Promise.all([
@@ -97,9 +70,12 @@ export default function App() {
 
   useEffect(() => {
     const seedAndLoad = async () => {
-      const existing = await TrackedApi.list();
-      if (existing.length === 0) {
-        await TrackedApi.bulkCreate(DEFAULT_APIS);
+      try {
+        await base44.functions.invoke("manage-tracked-apis", {
+          action: "seed",
+        });
+      } catch (err) {
+        console.error("Seed failed:", err);
       }
       await loadData();
     };
@@ -133,15 +109,35 @@ export default function App() {
   const addApi = async (e) => {
     e.preventDefault();
     if (!newApi.name || !newApi.display_name || !newApi.changelog_url) return;
-    await TrackedApi.create({ ...newApi, sdk_language: "javascript" });
-    setNewApi({ name: "", display_name: "", changelog_url: "" });
-    setShowAddForm(false);
-    await loadData();
+    setAddError("");
+    try {
+      const res = await base44.functions.invoke("manage-tracked-apis", {
+        action: "add",
+        ...newApi,
+        sdk_language: "javascript",
+      });
+      if (res.data?.error) {
+        setAddError(res.data.error);
+        return;
+      }
+      setNewApi({ name: "", display_name: "", changelog_url: "" });
+      setShowAddForm(false);
+      await loadData();
+    } catch (err) {
+      setAddError(err.response?.data?.error || "Failed to add API");
+    }
   };
 
   const removeApi = async (id) => {
-    await TrackedApi.delete(id);
-    await loadData();
+    try {
+      await base44.functions.invoke("manage-tracked-apis", {
+        action: "remove",
+        id,
+      });
+      await loadData();
+    } catch (err) {
+      console.error("Remove failed:", err);
+    }
   };
 
   return (
@@ -152,7 +148,6 @@ export default function App() {
           <div>
             <h1 className="text-3xl font-semibold text-slate-900 tracking-tight">
               <span className="inline-flex items-center gap-2 align-middle">
-                <Base44Logo className="w-9 h-9" />
                 <RadioTower className="w-7 h-7 text-orange-500" />
                 <span className="font-bold">API Sentinel</span>
               </span>
@@ -193,6 +188,11 @@ export default function App() {
               onSubmit={addApi}
               className="mb-4 p-4 bg-white rounded-xl border border-slate-100 shadow-sm space-y-2"
             >
+              {addError && (
+                <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  {addError}
+                </p>
+              )}
               <Input
                 placeholder="Key (e.g. twilio)"
                 value={newApi.name}
