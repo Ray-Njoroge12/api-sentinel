@@ -10,6 +10,12 @@ your production integration.
 > of a cited AWS downtime incident traced back to an unnoticed external
 > API/package change. This is the software-only slice of that fix.
 
+## Demo
+
+- [Watch the one-minute product demo](demo-assets/api-sentinel-demo.mp4)
+- [View a detected breaking change](demo-assets/hero-breaking-change-detected.png)
+- [Read the demo storyboard](demo-assets/storyboard.md)
+
 ## Base44 backend capabilities used
 
 | Capability | How it's used |
